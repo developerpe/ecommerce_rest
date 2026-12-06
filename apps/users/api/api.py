@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework import viewsets
@@ -17,7 +18,13 @@ class UserViewSet(viewsets.GenericViewSet):
     list_serializer_class = UserListSerializer
     queryset = None
 
+    def check_owner(self, pk):
+        user = self.request.user
+        if not (user.is_staff or str(user.pk) == str(pk)):
+            raise PermissionDenied()
+
     def get_object(self, pk):
+        self.check_owner(pk)
         return get_object_or_404(self.model, pk=pk)
 
     def get_queryset(self):
@@ -78,6 +85,7 @@ class UserViewSet(viewsets.GenericViewSet):
         }, status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, pk=None):
+        self.check_owner(pk)
         user_destroy = self.model.objects.filter(id=pk).update(is_active=False)
         if user_destroy == 1:
             return Response({
